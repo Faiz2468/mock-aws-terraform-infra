@@ -32,6 +32,18 @@ jobs:
       - name: Terraform validate
         run: terraform validate
 
+      - name: Terraform test (storage module)
+        run: |
+          terraform init
+          terraform test
+        working-directory: ./terraform/modules/storage
+
+      - name: Terraform test (networking module)
+        run: |
+          terraform init
+          terraform test
+        working-directory: ./terraform/modules/networking
+
       - name: Run tflint
         uses: terraform-linters/setup-tflint@v4
       - run: tflint --init
