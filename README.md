@@ -15,9 +15,9 @@ provider `endpoints` block.
 - **[MiniStack](https://github.com/ministackorg/ministack)** - free,
   MIT-licensed local AWS emulator (S3, EC2, IAM, VPC, and 50+ other
   services on one Docker image)
-- **Terraform** - infrastructure as code
+- **Terraform** - infrastructure as code, with `terraform test` suites
 - **GitHub Actions** - CI pipeline running `terraform fmt`, `validate`,
-  `tflint`, `tfsec`, and `checkov` on every PR
+  `terraform test`, `tflint`, `tfsec`, and `checkov` on every PR
 
 ## Architecture
 ```
@@ -34,6 +34,39 @@ provider `endpoints` block.
                     |
            S3 Access Logs Bucket
 ```
+
+## Testing
+
+The storage and networking modules have `terraform test` suites in each
+module's `tests/` folder. They use a mock AWS provider, so they run in
+seconds with no emulator, Docker or cloud account, and they only plan, so
+nothing is ever created.
+
+**Storage module (5 tests):** bucket names use the prefix, versioning is
+enabled, all four public access block settings are on, AES256 encryption is
+configured, and access logging points at the expected prefix.
+
+**Networking module (6 tests):** the VPC and subnet use the CIDRs passed in,
+the public subnet assigns public IPs, only ports 22, 80 and 443 are open,
+SSH is never open to `0.0.0.0/0`, SSH is limited to the admin CIDR, and the
+VPC's default security group stays locked down.
+
+Run them locally:
+
+```bash
+cd terraform/modules/storage
+terraform init
+terraform test
+
+cd ../networking
+terraform init
+terraform test
+```
+
+The tests are checked by breaking the code on purpose: setting
+`block_public_acls` to `false` fails the storage test, and opening the SSH
+rule to `0.0.0.0/0` fails two networking tests. CI runs both suites on every
+push and pull request, on Terraform 1.7.5.
 
 ## Security scanning
 
@@ -167,6 +200,8 @@ checkov -d terraform --framework terraform --compact --quiet
 - Security groups with explicit, minimal ingress rules
 - IAM least-privilege role/policy design (EC2 role scoped to one S3 bucket only)
 - Terraform module structure and state management
+- Automated tests for infrastructure code: `terraform test` suites with a
+  mock provider, run in CI and verified by deliberately breaking the code
 - Automated security scanning (tfsec and Checkov policy-as-code) integrated
   into CI, with a documented remediation and risk-acceptance process
 - CI validation on every pull request
@@ -181,5 +216,7 @@ checkov -d terraform --framework terraform --compact --quiet
 - The EC2 instance sets `ebs_optimized = true` to satisfy Checkov. Older
   instance types such as `t2.micro` don't support EBS optimization on real
   AWS, so a real deployment would switch to a type like `t3.micro`.
+- Tests currently cover the storage and networking modules; the compute and
+  IAM modules do not have test suites yet.
 - `PERSIST_STATE` is enabled in `docker-compose.yml` so state survives
   container restarts during local development.
