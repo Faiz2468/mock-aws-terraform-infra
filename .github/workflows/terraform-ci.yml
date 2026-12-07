@@ -45,7 +45,7 @@ jobs:
         working-directory: ./terraform/modules/networking
 
       - name: Run tflint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@v6
       - run: tflint --init
       - run: tflint --recursive
 
