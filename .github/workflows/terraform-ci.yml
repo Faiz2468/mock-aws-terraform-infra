@@ -88,3 +88,17 @@ jobs:
 
       - name: Conftest policy check
         run: conftest test tfplan.json -p ../../../policy
+
+      - name: Install terraform-docs
+        working-directory: .
+        run: |
+          curl -sSL https://github.com/terraform-docs/terraform-docs/releases/download/v0.19.0/terraform-docs-v0.19.0-linux-amd64.tar.gz | tar xz terraform-docs
+          sudo mv terraform-docs /usr/local/bin/terraform-docs
+          terraform-docs --version
+
+      - name: Check module docs are up to date
+        working-directory: .
+        run: |
+          for m in compute iam networking storage; do
+            terraform-docs -c .terraform-docs.yml --output-check terraform/modules/$m
+          done
