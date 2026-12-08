@@ -18,6 +18,7 @@ provider `endpoints` block.
 - **Terraform** - infrastructure as code, with `terraform test` suites
 - **GitHub Actions** - CI pipeline running `terraform fmt`, `validate`,
   `terraform test`, `tflint`, `tfsec`, and `checkov` on every PR
+- **OPA / Conftest** - custom Rego policies that gate the Terraform plan in CI
 
 ## Architecture
 ```
@@ -107,6 +108,37 @@ This mirrors how a real security review works: not every finding gets
 "fixed" by locking everything down - some are accepted as reasonable
 tradeoffs, but every decision is documented rather than silently
 suppressed.
+
+## Policy as code (OPA / Conftest)
+
+tfsec and Checkov check against general best-practice rule sets. This repo also
+enforces its own rules, written in Rego and evaluated by
+[Conftest](https://www.conftest.dev/) against the Terraform plan in JSON form.
+The rules live in `policy/terraform.rego`:
+
+- SSH (port 22) must never be open to `0.0.0.0/0`
+- EC2 instances must enforce IMDSv2 (`http_tokens = required`)
+- EC2 root volumes must be encrypted
+- The main resources (instance, VPC, subnet, security group, internet gateway,
+  route table, S3 bucket) must carry a `Name` tag
+- Instance types are limited to `t2.micro` and `t3.micro`
+
+CI generates the plan with `terraform plan -refresh=false` and
+`terraform show -json`, then runs `conftest test`. This needs neither real AWS
+credentials nor a running MiniStack, because the modules use no data sources
+and the AMI ID is hardcoded.
+
+The policies were verified in both directions: the real plan passes all five
+rules, and a copy of the plan edited to violate every rule fails all five.
+
+To run the check locally:
+
+```bash
+cd terraform/environments/dev
+terraform plan -refresh=false -out=tfplan.bin
+terraform show -json tfplan.bin > tfplan.json
+conftest test tfplan.json -p ../../../policy
+```
 
 ## Disaster recovery
 
@@ -204,6 +236,7 @@ checkov -d terraform --framework terraform --compact --quiet
   mock provider, run in CI and verified by deliberately breaking the code
 - Automated security scanning (tfsec and Checkov policy-as-code) integrated
   into CI, with a documented remediation and risk-acceptance process
+- Custom policy as code: five OPA/Rego rules enforced by Conftest on the Terraform plan in CI, verified against a deliberately broken plan
 - CI validation on every pull request
 - Disaster recovery: S3 versioning-based restore drill with documented RPO/RTO targets
 - CloudFormation: the storage layer written as a lint-checked template (`cfn-lint`) and deployed to MiniStack alongside the Terraform version, with the emulator's limits documented
