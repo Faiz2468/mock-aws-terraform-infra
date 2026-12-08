@@ -21,6 +21,7 @@ jobs:
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.7.5
+          terraform_wrapper: false
 
       - name: Terraform fmt check
         run: terraform fmt -check -recursive
@@ -73,3 +74,17 @@ jobs:
           directory: terraform
           framework: terraform
           quiet: true
+
+      - name: Generate Terraform plan as JSON
+        run: |
+          terraform plan -refresh=false -input=false -out=tfplan.bin
+          terraform show -json tfplan.bin > tfplan.json
+
+      - name: Install Conftest
+        run: |
+          curl -sSL https://github.com/open-policy-agent/conftest/releases/download/v0.70.1/conftest_0.70.1_Linux_x86_64.tar.gz | tar xz conftest
+          sudo mv conftest /usr/local/bin/conftest
+          conftest --version
+
+      - name: Conftest policy check
+        run: conftest test tfplan.json -p ../../../policy
