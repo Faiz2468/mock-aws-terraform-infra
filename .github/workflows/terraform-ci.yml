@@ -44,6 +44,18 @@ jobs:
           terraform test
         working-directory: ./terraform/modules/networking
 
+      - name: Terraform test (iam module)
+        run: |
+          terraform init
+          terraform test
+        working-directory: ./terraform/modules/iam
+
+      - name: Terraform test (compute module)
+        run: |
+          terraform init
+          terraform test
+        working-directory: ./terraform/modules/compute
+
       - name: Run tflint
         uses: terraform-linters/setup-tflint@v6
       - run: tflint --init
